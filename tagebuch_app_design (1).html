@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Mein digitales Tagebuch</title>
+  <meta name="theme-color" content="#f6eaea" />
+  <style>
+    :root{
+      --hintergrund:#f6eaea;
+      --papier:#ffffff;
+      --text:#333333;
+      --linie:#e0dada;
+      --akzent:#f3c4c9;
+      --hinweis:#888888;
+      --feld:#faf7f7;
+      --radius:12px;
+      --schrift:monospace;
+      --schatten:0 4px 12px rgba(0,0,0,.08);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:var(--schrift);background:var(--hintergrund);color:var(--text);font-weight:400}
+
+    /* Header Mobile */
+    .m-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--papier);border-bottom:1px solid var(--linie)}
+    .m-title{font-size:16px}
+    .m-btn{border:1px solid var(--linie);background:var(--papier);border-radius:10px;padding:8px 10px;font-family:var(--schrift);font-size:14px}
+
+    /* Layout und Sidebar als Drawer */
+    .layout{display:flex;min-height:100vh;max-width:1100px;margin:0 auto}
+    .sidebar{position:fixed;left:0;top:0;bottom:0;width:78%;max-width:320px;transform:translateX(-100%);transition:transform .25s ease;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.15);overflow:auto;background:var(--papier);border-right:1px solid var(--linie);padding:16px;display:flex;flex-direction:column;gap:16px}
+    .sidebar.open{transform:translateX(0)}
+    .sidebar-overlay{position:fixed;inset:0;background:rgba(0,0,0,.15);display:none;z-index:25}
+    .sidebar-overlay.show{display:block}
+
+    .appname{font-size:18px;margin:0;font-weight:400}
+    .subtitle{margin:0;color:var(--hinweis);font-weight:400;font-size:13px}
+    .nav{display:flex;flex-direction:column;gap:6px}
+    .nav button{background:var(--papier);border:1px solid var(--linie);border-radius:var(--radius);padding:8px 10px;text-align:left;cursor:pointer;font-weight:400}
+    .nav button.active{background:var(--akzent);border-color:#e9b1b8}
+    .panel{background:var(--papier);border:1px solid var(--linie);border-radius:var(--radius);padding:12px;font-size:13px}
+
+    /* Main */
+    .main{flex:1;padding:12px;display:flex;align-items:flex-start;justify-content:center}
+
+    /* Umschlag */
+    .envelope-block{width:100%;max-width:720px;min-height:70vh;background:var(--papier);border:1px solid var(--linie);border-radius:var(--radius);padding:24px;display:flex;align-items:center;justify-content:center;position:relative;box-shadow:var(--schatten)}
+    .env-hint{position:absolute;bottom:16px;left:20px;color:var(--hinweis);font-size:12px}
+    .env-badge{position:absolute;top:12px;right:12px;color:var(--hinweis);font-size:12px;border:1px solid var(--linie);border-radius:8px;padding:4px 8px;background:var(--papier);display:none}
+
+    .envelope{width:220px;height:150px;position:relative;cursor:pointer;transform-style:preserve-3d;perspective:800px}
+    .env-base{position:absolute;inset:0;background:var(--papier);border:1px solid var(--linie);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .flap{position:absolute;left:0;right:0;margin:auto;top:0;width:0;height:0;border-left:110px solid transparent;border-right:110px solid transparent;border-bottom:90px solid var(--papier);transform-origin:50% 0%}
+    .flap::after{content:"";position:absolute;left:-110px;top:0;width:220px;height:90px;border-bottom:1px solid var(--linie)}
+    .seal{position:absolute;top:55%;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;background:#d7b2b7;border:1px solid #caa3a8}
+    .opening .flap{animation:flipOpen .5s ease forwards}
+    @keyframes flipOpen{from{transform:rotateX(0deg)}to{transform:rotateX(-180deg)}}
+
+    /* Brief */
+    .letter{width:100%;max-width:720px;min-height:70vh;background:var(--papier);border:1px solid var(--linie);border-radius:var(--radius);padding:14px 14px 70px 14px;box-shadow:var(--schatten);position:relative;display:none;flex-direction:column}
+    .stamp{position:absolute;top:10px;right:10px;border:1px solid var(--linie);border-radius:4px;padding:6px 8px;text-align:center;line-height:1;font-size:12px;color:var(--hinweis)}
+    .title{font-size:16px;margin:0 0 4px 0;font-weight:400}
+    .subdate{color:var(--hinweis);margin:0 0 10px 0;font-size:12px}
+
+    .moodbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px 0}
+    .moodbtn{background:var(--papier);border:1px solid var(--linie);border-radius:8px;padding:8px 12px;font-size:14px;color:var(--text);cursor:pointer}
+    .moodbtn.active{background:var(--akzent);border-color:#e9b1b8}
+    .moodbtn[disabled]{opacity:.5;cursor:not-allowed}
+
+    .editor{min-height:200px;background:var(--feld);border:1px solid var(--linie);border-radius:8px;padding:8px;margin-bottom:12px}
+    textarea{width:100%;min-height:180px;border:none;resize:none;font-family:var(--schrift);font-size:14px;outline:none;background:transparent;color:var(--text)}
+
+    .signature{margin-top:auto;text-align:right;color:var(--hinweis);font-size:12px}
+    .actions{position:sticky;bottom:8px;left:auto;right:auto;display:flex;gap:8px;justify-content:space-between;background:linear-gradient(to top, rgba(246,234,234,.9), rgba(246,234,234,0));padding-top:8px}
+    .btn{border:none;border-radius:8px;padding:12px 14px;font-family:var(--schrift);font-size:14px;cursor:pointer}
+    .btn-ghost{background:var(--papier);border:1px solid var(--linie)}
+    .btn-primary{background:var(--akzent);border:1px solid #e9b1b8;color:var(--text)}
+
+    .toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--papier);border:1px solid var(--linie);border-radius:var(--radius);box-shadow:var(--schatten);padding:10px 12px;min-width:200px;display:none;font-size:12px;z-index:40}
+
+    .chart{width:100%;height:120px;border:1px solid var(--linie);border-radius:10px;background:#fff}
+    .chart-title{font-size:12px;color:var(--hinweis);margin:6px 0}
+
+    @media (min-width:769px){
+      .m-header{display:none}
+      .layout{max-width:1100px}
+      .sidebar{position:static;transform:none;box-shadow:none;width:280px}
+      .sidebar-overlay{display:none}
+      .main{padding:24px}
+    }
+  </style>
+</head>
+<body>
+  <header class="m-header" aria-label="App Kopfzeile">
+    <button class="m-btn" id="btnBurger" aria-label="Menue oeffnen" aria-expanded="false">Menue</button>
+    <div class="m-title">Liebesbrief Sammlung</div>
+    <button class="m-btn" id="btnStats" aria-label="Stats anzeigen">Stats</button>
+  </header>
+
+  <div class="layout">
+    <!-- Sidebar Drawer -->
+    <aside class="sidebar">
+      <div>
+        <h1 class="appname">Liebesbrief Sammlung</h1>
+        <p class="subtitle">Deine digitalen Liebesbriefe</p>
+      </div>
+      <nav class="nav">
+        <button id="navLetters" class="active">Briefe</button>
+        <button id="navStats">Stats</button>
+        <button id="navChat">Chat</button>
+      </nav>
+      <section id="sideLetters" class="panel">
+        <p>Briefe Uebersicht folgt hier</p>
+      </section>
+      <section id="sideStats" class="panel hidden">
+        <div class="chart-title">Woche: Stimmungsverteilung</div>
+        <svg id="chartWeek" class="chart" viewBox="0 0 320 120"></svg>
+        <div class="chart-title">Monat: Stimmungsverteilung</div>
+        <svg id="chartMonth" class="chart" viewBox="0 0 320 120"></svg>
+        <div class="chart-title">Jahr: Stimmungsverteilung</div>
+        <svg id="chartYear" class="chart" viewBox="0 0 320 120"></svg>
+      </section>
+      <section id="sideChat" class="panel hidden">
+        <p class="subtitle">Chat folgt hier</p>
+      </section>
+    </aside>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- Main: Umschlag zuerst -->
+    <main class="main">
+      <section class="envelope-block" id="envBlock">
+        <div class="env-badge" id="envBadge">Heute versiegelt</div>
+        <div class="envelope" id="envelope" aria-label="Brief oeffnen">
+          <div class="env-base"></div>
+          <div class="flap"></div>
+          <div class="seal"></div>
+        </div>
+        <div class="env-hint" id="envHint">Tippe um zu oeffnen</div>
+      </section>
+
+      <article class="letter" id="letter" aria-label="Liebesbrief">
+        <div class="stamp"><div id="stampDay">19</div><div id="stampMon">AUG</div></div>
+        <h2 class="title">Liebesbrief an mich selbst</h2>
+        <p class="subdate" id="longDate">Dienstag, 19. August 2025</p>
+        <div class="moodbar" id="moodbar">
+          <button class="moodbtn" data-mood="Gluecklich">Gluecklich</button>
+          <button class="moodbtn" data-mood="Traurig">Traurig</button>
+          <button class="moodbtn" data-mood="Wuetend">Wuetend</button>
+          <button class="moodbtn" data-mood="Nachdenklich">Nachdenklich</button>
+        </div>
+        <div class="editor">
+          <textarea id="text" placeholder="Schreibe dir selbst einen Brief..."></textarea>
+        </div>
+        <div class="signature">In Liebe, dein heutiges Ich</div>
+        <div class="actions">
+          <button class="btn btn-ghost" id="change">Entwurf speichern</button>
+          <button class="btn btn-primary" id="seal">Brief versiegeln</button>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <div class="toast" id="toast">Hinweis</div>
+
+  <script>
+    // ===== Mobile Drawer =====
+    const sidebar=document.querySelector('.sidebar');
+    const sidebarOverlay=document.getElementById('sidebarOverlay');
+    const btnBurger=document.getElementById('btnBurger');
+    const btnStats=document.getElementById('btnStats');
+    function openDrawer(){ sidebar.classList.add('open'); sidebarOverlay.classList.add('show'); btnBurger&&btnBurger.setAttribute('aria-expanded','true'); }
+    function closeDrawer(){ sidebar.classList.remove('open'); sidebarOverlay.classList.remove('show'); btnBurger&&btnBurger.setAttribute('aria-expanded','false'); }
+    btnBurger&&btnBurger.addEventListener('click',()=>{ const o=sidebar.classList.contains('open'); o?closeDrawer():openDrawer(); });
+    sidebarOverlay&&sidebarOverlay.addEventListener('click',closeDrawer);
+    btnStats&&btnStats.addEventListener('click',()=>{ setSide('stats'); openDrawer(); });
+
+    // ===== Datum / Stempel =====
+    const longDate=document.getElementById('longDate');
+    const stampDay=document.getElementById('stampDay');
+    const stampMon=document.getElementById('stampMon');
+    const now=new Date();
+    const tage=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+    const monate=['Januar','Februar','Maerz','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+    const monShort=['JAN','FEB','MAER','APR','MAI','JUN','JUL','AUG','SEP','OKT','NOV','DEZ'];
+    longDate.textContent=`${tage[now.getDay()]}, ${now.getDate()}. ${monate[now.getMonth()]} ${now.getFullYear()}`;
+    stampDay.textContent=String(now.getDate()).padStart(2,'0');
+    stampMon.textContent=monShort[now.getMonth()];
+
+    // ===== Elemente =====
+    const envBlock=document.getElementById('envBlock');
+    const envBadge=document.getElementById('envBadge');
+    const envHint=document.getElementById('envHint');
+    const envelope=document.getElementById('envelope');
+    const letter=document.getElementById('letter');
+    const textarea=document.getElementById('text');
+    const sealBtn=document.getElementById('seal');
+    const changeBtn=document.getElementById('change');
+    const toast=document.getElementById('toast');
+    const moodbar=document.getElementById('moodbar');
+
+    // ===== Sidebar Tabs =====
+    const navLetters=document.getElementById('navLetters');
+    const navStats=document.getElementById('navStats');
+    const navChat=document.getElementById('navChat');
+    const sideLetters=document.getElementById('sideLetters');
+    const sideStats=document.getElementById('sideStats');
+    const sideChat=document.getElementById('sideChat');
+    function setSide(view){
+      [navLetters,navStats,navChat].forEach(b=>b.classList.remove('active'));
+      [sideLetters,sideStats,sideChat].forEach(p=>p.classList.add('hidden'));
+      if(view==='letters'){navLetters.classList.add('active');sideLetters.classList.remove('hidden');}
+      if(view==='stats'){navStats.classList.add('active');sideStats.classList.remove('hidden');renderStats();}
+      if(view==='chat'){navChat.classList.add('active');sideChat.classList.remove('hidden');}
+    }
+    navLetters.onclick=()=>setSide('letters');
+    navStats.onclick=()=>setSide('stats');
+    navChat.onclick=()=>setSide('chat');
+
+    // ===== Storage Keys =====
+    function dateKey(d){
+      const y=d.getFullYear();
+      const m=String(d.getMonth()+1).padStart(2,'0');
+      const dd=String(d.getDate()).padStart(2,'0');
+      return `${y}-${m}-${dd}`;
+    }
+    const today=dateKey(now);
+
+    function loadEntry(key){
+      try{ return JSON.parse(localStorage.getItem('entry:'+key) || 'null'); }catch(e){ return null; }
+    }
+    function saveEntry(key, obj){
+      localStorage.setItem('entry:'+key, JSON.stringify(obj));
+    }
+
+    function isSealed(){
+      const e=loadEntry(today); return e && e.sealed===true;
+    }
+
+    function applySealedState(){
+      const sealed=isSealed();
+      textarea.toggleAttribute('readonly', sealed);
+      textarea.toggleAttribute('disabled', sealed);
+      sealBtn.toggleAttribute('disabled', sealed);
+      changeBtn.toggleAttribute('disabled', sealed);
+      document.querySelectorAll('.moodbtn').forEach(b=> b.toggleAttribute('disabled', sealed));
+      if(sealed){
+        envBlock.style.display='flex';
+        envBadge.style.display='block';
+        envHint.textContent='Heute bereits versiegelt';
+        letter.style.display='none';
+      } else {
+        envBadge.style.display='none';
+        envHint.textContent='Tippe um zu oeffnen';
+      }
+    }
+
+    // Initial laden
+    (function init(){
+      const e=loadEntry(today);
+      if(e){ if(e.text) textarea.value=e.text; if(e.mood) setMoodUI(e.mood); }
+      applySealedState();
+    })();
+
+    // Umschlag oeffnen
+    envelope.addEventListener('click',()=>{
+      if(isSealed()){ showToast('Der heutige Brief ist bereits versiegelt.'); return; }
+      envelope.classList.add('opening');
+      setTimeout(()=>{ envBlock.style.display='none'; letter.style.display='flex'; },520);
+    });
+
+    // Stimmung
+    function setMoodUI(m){
+      document.querySelectorAll('.moodbtn').forEach(btn=>{ btn.classList.toggle('active', btn.dataset.mood===m); });
+    }
+    function setMood(m){
+      const e=loadEntry(today) || {text:'', mood:'', sealed:false};
+      e.mood=m; saveEntry(today,e); setMoodUI(m);
+    }
+    moodbar.addEventListener('click',(ev)=>{
+      const btn=ev.target.closest('.moodbtn'); if(!btn) return; if(isSealed()) return; setMood(btn.dataset.mood);
+    });
+
+    // Entwurf speichern
+    changeBtn.addEventListener('click',()=>{
+      if(isSealed()) return;
+      const e=loadEntry(today) || {text:'', mood:'', sealed:false};
+      e.text=textarea.value; saveEntry(today,e); showToast('Entwurf gespeichert');
+    });
+
+    // Versiegeln
+    sealBtn.addEventListener('click',()=>{
+      const e=loadEntry(today) || {text:'', mood:'', sealed:false};
+      e.text=textarea.value; e.sealed=true; saveEntry(today,e);
+      showToast('Brief versiegelt. Dein Liebesbrief wurde gespeichert.');
+      setTimeout(()=>{ letter.style.display='none'; envBlock.style.display='flex'; applySealedState(); },600);
+    });
+
+    function showToast(msg){ toast.textContent=msg; toast.style.display='block'; setTimeout(()=>toast.style.display='none',2000); if(navigator.vibrate){navigator.vibrate(20);} }
+
+    // ===== Stats =====
+    const MOODS=['Gluecklich','Traurig','Wuetend','Nachdenklich'];
+    function collectEntriesInRange(from, to){ const out=[]; const cur=new Date(from); while(cur<=to){ const k=dateKey(cur); const e=loadEntry(k); if(e && e.mood){ out.push({date:k, mood:e.mood}); } cur.setDate(cur.getDate()+1);} return out; }
+    function countByMood(list){ const counts={Gluecklich:0,Traurig:0,Wuetend:0,Nachdenklich:0}; list.forEach(i=>{ if(counts[i.mood]!==undefined) counts[i.mood]++; }); return counts; }
+    function drawBarChart(svgId, counts){ const svg=document.getElementById(svgId); if(!svg) return; while(svg.firstChild) svg.removeChild(svg.firstChild); const w=320,h=120,pad=16; const max=Math.max(1,...Object.values(counts)); const keys=MOODS; const bw=(w-2*pad)/keys.length-10; keys.forEach((k,idx)=>{ const v=counts[k]; const bh=(h-2*pad)*(v/max); const x=pad+idx*((w-2*pad)/keys.length)+5; const y=h-pad-bh; const r=document.createElementNS('http://www.w3.org/2000/svg','rect'); r.setAttribute('x',x); r.setAttribute('y',y); r.setAttribute('width',bw); r.setAttribute('height',bh); r.setAttribute('fill','#dec9cc'); r.setAttribute('stroke','#cdb2b5'); svg.appendChild(r); const lab=document.createElementNS('http://www.w3.org/2000/svg','text'); lab.setAttribute('x',x+bw/2); lab.setAttribute('y',h-4); lab.setAttribute('text-anchor','middle'); lab.setAttribute('font-size','10'); lab.textContent=k.substring(0,3); svg.appendChild(lab); const val=document.createElementNS('http://www.w3.org/2000/svg','text'); val.setAttribute('x',x+bw/2); val.setAttribute('y',y-4); val.setAttribute('text-anchor','middle'); val.setAttribute('font-size','10'); val.textContent=String(v); svg.appendChild(val); }); }
+    function startOfWeek(d){ const c=new Date(d); const day=(c.getDay()+6)%7; c.setDate(c.getDate()-day); c.setHours(0,0,0,0); return c; }
+    function endOfWeek(d){ const c=startOfWeek(d); c.setDate(c.getDate()+6); c.setHours(23,59,59,999); return c; }
+    function startOfMonth(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
+    function endOfMonth(d){ return new Date(d.getFullYear(), d.getMonth()+1, 0, 23,59,59,999); }
+    function startOfYear(d){ return new Date(d.getFullYear(),0,1); }
+    function endOfYear(d){ return new Date(d.getFullYear(),11,31,23,59,59,999); }
+    function renderStats(){ const week=collectEntriesInRange(startOfWeek(now), endOfWeek(now)); const month=collectEntriesInRange(startOfMonth(now), endOfMonth(now)); const year=collectEntriesInRange(startOfYear(now), endOfYear(now)); drawBarChart('chartWeek', countByMood(week)); drawBarChart('chartMonth', countByMood(month)); drawBarChart('chartYear', countByMood(year)); }
+
+    // ===== PWA: Manifest + Service Worker (inline) =====
+    (function registerPWA(){
+      try{
+        const icon1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAAAAAAABAAAAAABAAAAA'; // Platzhalter 192
+        const icon2='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIAAAAAAAABAAAAAABAAAAA'; // Platzhalter 512
+        const manifest={
+          name:'Liebesbrief Sammlung',
+          short_name:'Liebesbriefe',
+          start_url:'./',
+          display:'standalone',
+          background_color:'#f6eaea',
+          theme_color:'#f6eaea',
+          icons:[
+            {src:icon1, sizes:'192x192', type:'image/png'},
+            {src:icon2, sizes:'512x512', type:'image/png'}
+          ]
+        };
+        const blob=new Blob([JSON.stringify(manifest)],{type:'application/json'});
+        const url=URL.createObjectURL(blob);
+        const link=document.createElement('link'); link.rel='manifest'; link.href=url; document.head.appendChild(link);
+      }catch(e){/* noop */}
+
+      if('serviceWorker' in navigator){
+        const swCode=`self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open('liebesbrief-v1').then(c=>c.addAll(['./'])))});
+self.addEventListener('activate',e=>{clients.claim()});
+self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})`;
+        const blob=new Blob([swCode],{type:'text/javascript'});
+        const swURL=URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swURL);
+      }
+    })();
+  </script>
+</body>
+</html>
